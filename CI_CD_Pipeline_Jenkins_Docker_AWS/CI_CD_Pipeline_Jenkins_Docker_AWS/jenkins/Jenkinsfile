@@ -1,0 +1,53 @@
+pipeline {
+  agent any
+  environment {
+    APP_NAME = "ci-demo-app"
+    IMAGE_NAME = "ci-demo-app:${env.BUILD_NUMBER}"
+    EC2_USER = "ec2-user" // replace in Jenkins credentials or scripts
+    EC2_HOST = "YOUR_EC2_HOST" // placeholder
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+    stage('Build') {
+      steps {
+        dir('app') {
+          sh 'docker build -t ${IMAGE_NAME} .'
+        }
+      }
+    }
+    stage('Test') {
+      steps {
+        dir('app') {
+          // placeholder test step
+          sh 'npm --version || true'
+        }
+      }
+    }
+    stage('Archive') {
+      steps {
+        archiveArtifacts artifacts: 'app/**', fingerprint: true
+      }
+    }
+    stage('Deploy to EC2') {
+      steps {
+        // This step depends on SSH credentials set up in Jenkins
+        // Credential ID should be added to Jenkins credentials store
+        withCredentials([sshUserPrivateKey(credentialsId: 'ec2-ssh', keyFileVariable: 'SSH_KEY')]) {
+          sh '''
+            chmod 600 $SSH_KEY
+            ./scripts/deploy_to_ec2.sh $SSH_KEY ${EC2_USER} ${EC2_HOST} ${IMAGE_NAME}
+          '''
+        }
+      }
+    }
+  }
+  post {
+    always {
+      echo "Pipeline finished."
+    }
+  }
+}
